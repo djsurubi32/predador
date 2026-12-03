@@ -248,6 +248,42 @@ class RadarCore:
     # ------------------------------------------------------------------
     # PERSISTENCIA — contrato com o gerenciador
     # ------------------------------------------------------------------
+    async def _garantir_tabelas(self):
+        """Cria elite_signals na inicializacao, antes do loop.
+
+        Antes, a tabela so era criada dentro de emitir_sinal(), ou
+        seja, so depois do primeiro sinal — o que exigia modelo
+        treinado e Bybit respondendo. Com o banco vazio, o
+        gerenciador falhava ao ler a tabela antes disso. O schema
+        aqui e o mesmo ja usado em emitir_sinal().
+        """
+        try:
+            async with aiosqlite.connect(self.db_name, timeout=30) as conn:
+                await conn.execute("PRAGMA journal_mode=WAL;")
+                await conn.execute("PRAGMA busy_timeout=5000;")
+                await conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS elite_signals (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        symbol TEXT NOT NULL,
+                        direction TEXT NOT NULL,
+                        price REAL NOT NULL,
+                        prob REAL NOT NULL,
+                        score REAL NOT NULL,
+                        barrier_pct REAL NOT NULL,
+                        bb_pos REAL NOT NULL,
+                        timestamp REAL NOT NULL
+                    )
+                    """
+                )
+                await conn.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_elite_ts ON elite_signals(timestamp)"
+                )
+                await conn.commit()
+            logging.info("Tabela SQLite garantida: elite_signals")
+        except Exception as e:
+            logging.error(f"Falha ao criar tabela elite_signals: {e}")
+
     async def emitir_sinal(self, s: dict):
         async with aiosqlite.connect(self.db_name, timeout=30) as conn:
             await conn.execute("PRAGMA journal_mode=WAL;")
@@ -301,6 +337,8 @@ class RadarCore:
             f"RADAR ONLINE | tf={Config.TIMEFRAME} | ciclo={Config.CICLO_MS}ms | "
             f"gate={Config.MIN_PROB_ENTRY}% | barreira +/-{Config.BARRIER_PCT}%"
         )
+
+        await self._garantir_tabelas()
 
         # CORREÇÃO AQUI: Carrega os mercados antes do loop e faz fallback se o DNS falhar
         try:
