@@ -1,3 +1,8 @@
+# Predador v3.2 — requirements corrigido
+# Conferido contra os imports do código em 2026-12-03
+# Mantidas as versões já fixadas. Adicionadas as faltantes.
+# Removidas: sentence-transformers e feedparser (nada no código importa elas)
+
 pandas==2.2.3
 numpy==1.26.4
 ccxt==4.4.100
@@ -7,7 +12,17 @@ lightgbm==4.5.0
 xgboost==2.1.3
 catboost==1.2.5
 scikit-learn==1.5.2
-sentence-transformers==3.4.1
-feedparser
 requests==2.32.3
 python-dotenv==1.0.1
+
+# --- Faltavam e quebram a instalação limpa ---
+psutil==6.1.0
+# main.py: import psutil (controle de RAM do treinador)
+pydantic==2.9.2
+pydantic-settings==2.6.1
+# config.py: from pydantic import Field, model_validator
+#            from pydantic_settings import BaseSettings
+aiosqlite==0.20.0
+# analisador.py / gerenciador.py / radar_pares.py: import aiosqlite
+statsmodels==0.14.4
+# treinador_arbitragem.py: import statsmodels (só usado no protótipo de arbitragem)
