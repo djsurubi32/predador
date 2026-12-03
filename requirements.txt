@@ -23,6 +23,4 @@ pydantic-settings==2.6.1
 # config.py: from pydantic import Field, model_validator
 #            from pydantic_settings import BaseSettings
 aiosqlite==0.20.0
-# analisador.py / gerenciador.py / radar_pares.py: import aiosqlite
-statsmodels==0.14.4
-# treinador_arbitragem.py: import statsmodels (só usado no protótipo de arbitragem)
+# analisador.py / gerenciador.py: import aiosqlite
