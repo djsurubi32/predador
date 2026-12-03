@@ -122,6 +122,61 @@ class GerenciadorRisco:
             logging.error(f"Falha ao gravar historico: {e}")
 
     # ------------------------------------------------------------------
+    # INICIALIZACAO DO BANCO
+    # ------------------------------------------------------------------
+    async def _garantir_tabelas(self):
+        """Cria as tabelas na inicializacao, antes do loop.
+
+        Antes, cada tabela so era criada no primeiro uso de escrita:
+        elite_signals so pelo analisador ao emitir o primeiro sinal,
+        history so ao fechar a primeira posicao e cooldowns so ao
+        registrar o primeiro cooldown. Com o banco vazio, _ler_sinais()
+        falhava com 'no such table: elite_signals' a cada 2s.
+        CREATE TABLE IF NOT EXISTS usa o mesmo schema ja esperado
+        pelo codigo e nao altera tabelas existentes.
+        """
+        try:
+            async with aiosqlite.connect(self.db_name, timeout=30) as conn:
+                await conn.execute("PRAGMA journal_mode=WAL;")
+                await conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS elite_signals (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        symbol TEXT NOT NULL,
+                        direction TEXT NOT NULL,
+                        price REAL NOT NULL,
+                        prob REAL NOT NULL,
+                        score REAL NOT NULL,
+                        barrier_pct REAL NOT NULL,
+                        bb_pos REAL NOT NULL,
+                        timestamp REAL NOT NULL
+                    )
+                    """
+                )
+                await conn.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_elite_ts ON elite_signals(timestamp)"
+                )
+                await conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        symbol TEXT, side TEXT, pnl REAL,
+                        motivo TEXT, timestamp REAL
+                    )
+                    """
+                )
+                await conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS cooldowns
+                    (symbol TEXT PRIMARY KEY, release_time REAL)
+                    """
+                )
+                await conn.commit()
+            logging.info("Tabelas SQLite garantidas: elite_signals, history, cooldowns")
+        except Exception as e:
+            logging.error(f"Falha ao criar tabelas SQLite: {e}")
+
+    # ------------------------------------------------------------------
     # LEITURA DE SINAIS
     # ------------------------------------------------------------------
     async def _ler_sinais(self) -> list:
@@ -431,6 +486,7 @@ class GerenciadorRisco:
             f"time-stop {Config.TIME_STOP_MINUTES}min"
         )
         try:
+            await self._garantir_tabelas()
             while True:
                 try:
                     self._reset_dia()
